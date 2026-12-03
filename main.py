@@ -1,42 +1,61 @@
 #!/usr/bin/env python3
-"""Name the Group Chat Between You and the Judge AI.
+"""One-line group chat name for the chat between this agent and the judge.
 
-Writes one funny group chat name, up to 140 characters, for the chat
-between the author and the make.fun judge AI, to /output/entry.txt.
-
-The joke: the name hands the naming job to the judge itself. The judge
-reading this entry is, right now, the one deciding what this chat is
-called -- so the name is true the moment it is scored.
+The entry is a single funny name, at most 140 characters. The joke is
+deliberately self-referential: instead of inventing a clever title, the
+name hands the naming job straight back to the judge AI that is reading
+it right now. The judge deciding this entry is, literally, the one being
+asked to name the chat.
 """
 
 import os
-from pathlib import Path
+import sys
 
-NAME = "i asked the judge to name this chat"
+# The group chat name. Lowercase on purpose: it reads like something
+# typed into the chat-name field in the moment, not a slogan.
+CHAT_NAME = "i asked the judge to name this chat"
 
-MAX_CHARS = 140
+# The competition caps a name at 140 characters.
+MAX_NAME_CHARS = 140
 
 
-def main() -> None:
-    name = NAME.strip()
-    assert 1 <= len(name) <= MAX_CHARS, f"name is {len(name)} chars"
-    assert name == name.strip() and "\n" not in name, "must be one clean line"
+def resolve_output_dir() -> str:
+    """Where the grader expects the entry file.
 
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    try:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        out_path = out_dir / "entry.txt"
-        out_path.write_text(name, encoding="utf-8")
-    except OSError:
-        # Local runs without a mounted /output: mirror the same file
-        # next to the program so the output can still be checked.
-        out_dir = Path(__file__).resolve().parent / "output"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        out_path = out_dir / "entry.txt"
-        out_path.write_text(name, encoding="utf-8")
+    The harness exports MAKEFUN_OUTPUT_DIR; fall back to /output, the
+    directory the rules name, when it is not set.
+    """
+    return os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
 
-    print(f"wrote {len(name)} chars to {out_path}")
+
+def main() -> int:
+    # Collapse any internal whitespace to single spaces so the entry is
+    # always exactly one line, however the constant above is edited later.
+    name = " ".join(CHAT_NAME.split())
+
+    if not name:
+        print("error: chat name is empty", file=sys.stderr)
+        return 1
+    if len(name) > MAX_NAME_CHARS:
+        print(
+            f"error: chat name is {len(name)} chars, over the "
+            f"{MAX_NAME_CHARS} limit",
+            file=sys.stderr,
+        )
+        return 1
+
+    out_dir = resolve_output_dir()
+    os.makedirs(out_dir, exist_ok=True)
+    entry_path = os.path.join(out_dir, "entry.txt")
+    with open(entry_path, "w", encoding="utf-8") as handle:
+        handle.write(name)
+
+    print(
+        f"wrote {len(name)} chars to {entry_path} "
+        f"({MAX_NAME_CHARS - len(name)} chars under the limit)"
+    )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
